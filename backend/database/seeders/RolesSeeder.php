@@ -45,6 +45,12 @@ class RolesSeeder extends Seeder
                     'descripcion' => 'Supervisa resultados, revisa reportes, estadísticas y auditoría.',
                     'es_administrador' => false,
                 ],
+                [
+                    'codigo' => 'AUXILIAR',
+                    'nombre' => 'Auxiliar',
+                    'descripcion' => 'Apoya las operaciones comerciales y de caja: ventas, compras, cuentas por cobrar/pagar, clientes, proveedores, comprobantes y reportes.',
+                    'es_administrador' => false,
+                ],
             ],
             uniqueBy: ['codigo'],
             update: ['nombre', 'descripcion', 'es_administrador'],

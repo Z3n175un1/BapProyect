@@ -48,6 +48,12 @@ class AuthController extends Controller
         $validado = Validator::make($request->all(), [
             'correo' => ['required', 'email', 'max:120'],
             'contrasena' => ['required', 'string', 'max:255'],
+        ], [
+            'correo.required' => 'Ingresa tu correo electrónico.',
+            'correo.email' => 'Correo electrónico inválido.',
+            'correo.max' => 'Correo electrónico inválido.',
+            'contrasena.required' => 'Contraseña inválida.',
+            'contrasena.max' => 'Contraseña inválida.',
         ])->validated();
 
         $correo = strtolower(trim($validado['correo']));
@@ -220,12 +226,17 @@ class AuthController extends Controller
             'correo' => ['nullable', 'email:rfc', 'max:120'],
         ])->validated();
 
-        if ($validado['nombre_completo'] === null && $validado['correo'] === null) {
+        /* Los inputs ausentes no aparecen en validated(): usar coalescencia. */
+        $nombre = $validado['nombre_completo'] ?? null;
+        $correoEntrada = $validado['correo'] ?? null;
+
+        if ($nombre === null && $correoEntrada === null) {
             return response()->json(['message' => 'Nada que actualizar.'], 422);
         }
 
-        if ($validado['correo'] !== null) {
-            $correo = strtolower(trim((string) $validado['correo']));
+        $correo = null;
+        if ($correoEntrada !== null) {
+            $correo = strtolower(trim((string) $correoEntrada));
             $titular = Usuario::query()->where('correo', $correo)->first();
 
             if ($titular && (int) $titular->id !== (int) $usuario->id) {
@@ -234,11 +245,11 @@ class AuthController extends Controller
         }
 
         $campos = [];
-        if ($validado['nombre_completo'] !== null) {
-            $campos['nombre_completo'] = trim((string) $validado['nombre_completo']);
+        if ($nombre !== null) {
+            $campos['nombre_completo'] = trim((string) $nombre);
         }
-        if ($validado['correo'] !== null) {
-            $campos['correo'] = strtolower(trim((string) $validado['correo']));
+        if ($correo !== null) {
+            $campos['correo'] = $correo;
         }
 
         DB::table(Schema::t('usuarios'))
@@ -246,9 +257,53 @@ class AuthController extends Controller
             ->where('activo', true)
             ->update($campos + ['actualizado_en' => now()]);
 
+        /* Relee la fila: el usuario en la petición quedó desactualizado. */
         return response()->json([
             'message' => 'Perfil actualizado correctamente.',
-            'usuario' => $this->contextoSesion($usuario)['usuario'],
+            'usuario' => $this->contextoSesion(Usuario::query()->findOrFail($usuario->id))['usuario'],
+        ], 200);
+    }
+
+    /* ===================================================================== */
+    /* POST /api/auth/empresa-principal — qué empresa usa por defecto         */
+    /* (solo entre las que ya le asignaron; no concede acceso nuevo)         */
+    /* ===================================================================== */
+    public function empresaPrincipal(Request $request): JsonResponse
+    {
+        $usuario = $request->attributes->get('visualgas_usuario');
+        if (! $usuario instanceof Usuario) {
+            return response()->json(['message' => 'Sesión inválida.'], 401);
+        }
+
+        $validado = Validator::make($request->all(), [
+            'empresa_id' => ['required', 'integer'],
+        ])->validated();
+
+        $pertenece = DB::table(Schema::t('usuario_empresa'))
+            ->where('usuario_id', $usuario->id)
+            ->where('empresa_id', (int) $validado['empresa_id'])
+            ->where('activo', true)
+            ->count('empresa_id');
+
+        if ($pertenece === 0) {
+            return response()->json(['message' => 'No tienes acceso a esa empresa.'], 403);
+        }
+
+        DB::transaction(function () use ($usuario, $validado) {
+            DB::table(Schema::t('usuario_empresa'))
+                ->where('usuario_id', $usuario->id)
+                ->where('principal', true)
+                ->update(['principal' => false]);
+
+            DB::table(Schema::t('usuario_empresa'))
+                ->where('usuario_id', $usuario->id)
+                ->where('empresa_id', (int) $validado['empresa_id'])
+                ->update(['principal' => true]);
+        });
+
+        return response()->json([
+            'message' => 'Empresa principal actualizada.',
+            'usuario' => $this->contextoSesion(Usuario::query()->findOrFail($usuario->id))['usuario'],
         ], 200);
     }
 
@@ -436,6 +491,17 @@ class AuthController extends Controller
     {
         $seguridad = SeguridadUsuario::query()->where('usuario_id', $usuario->id)->first();
 
+        /*
+         * 2FA pendiente SOLO para cuentas nuevas de FASE F (se reconoce por
+         * sus códigos de respaldo 2FA_BACKUP): las cuentas legacy que tienen
+         * fila de seguridad del bootstrap no deben quedar atrapadas.
+         */
+        $cuentaNueva2FA = $seguridad !== null
+            && DB::table(Schema::t('codigos_temporales'))
+                ->where('usuario_id', $usuario->id)
+                ->where('proposito', '2FA_BACKUP')
+                ->exists();
+
         return [
             'status' => 'OK',
             'token' => $tokenClaro,
@@ -446,11 +512,16 @@ class AuthController extends Controller
                 'email' => $usuario->correo,
                 'roles' => $this->autorizacion->roles((int) $usuario->id),
                 'empresas' => $this->autorizacion->empresas((int) $usuario->id),
+                /* Empresa marcada como principal (cambiable en configuración). */
+                'empresa_principal' => (int) (DB::table(Schema::t('usuario_empresa'))
+                    ->where('usuario_id', $usuario->id)
+                    ->where('principal', true)
+                    ->value('empresa_id') ?? 0),
                 /* Seguridad de cuentas nuevas (FASE F): forzar password + 2FA. */
                 'requiere_cambio_contrasena' => (bool) $usuario->requiere_cambio_contrasena,
-                /* 2FA pendiente = fila de seguridad con TOTP sin activar
-                   (sólo cuentan cuentas nuevas; usuarios previos sin fila no). */
-                'totp_pendiente' => $seguridad !== null && ! $seguridad->totp_habilitado,
+                /* 2FA pendiente = cuenta nueva con fila de seguridad y TOTP
+                   sin activar (marcado por códigos de respaldo 2FA_BACKUP). */
+                'totp_pendiente' => $cuentaNueva2FA && ! $seguridad->totp_habilitado,
                 'totp_configurado' => $seguridad !== null && $seguridad->totp_habilitado,
             ],
             'modulos' => $this->modulosEfectivos($usuario->id),

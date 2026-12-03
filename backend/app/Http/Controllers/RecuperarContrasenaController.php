@@ -6,13 +6,13 @@ use App\Models\EventoSeguridad;
 use App\Models\SeguridadUsuario;
 use App\Models\TokenRecuperacion;
 use App\Models\Usuario;
+use App\Services\NotificacionesCorreo;
 use App\Services\SecretoService;
 use App\Support\Schema;
 use App\Services\TokenAccesoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Hash;
 
@@ -33,6 +33,7 @@ class RecuperarContrasenaController extends Controller
     public function __construct(
         private SecretoService $secretos,
         private TokenAccesoService $tokens,
+        private NotificacionesCorreo $correos,
     ) {}
 
     /* ===================================================================== */
@@ -55,6 +56,36 @@ class RecuperarContrasenaController extends Controller
         return response()->json([
             'message' => 'Si el correo existe, enviamos las instrucciones para restablecer la contraseña.',
         ], 200);
+    }
+
+    /* ===================================================================== */
+    /* POST /api/auth/recuperar/pregunta — muestra la pregunta secreta        */
+    /* Solo con token vigente (la pregunta no es secreta, sí su respuesta).  */
+    /* ===================================================================== */
+    public function pregunta(Request $request): JsonResponse
+    {
+        $validado = Validator::make($request->all(), [
+            'correo' => ['required', 'email', 'max:120'],
+            'token' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
+        ])->validated();
+
+        $usuario = Usuario::query()
+            ->where('correo', strtolower(trim($validado['correo'])))
+            ->where('activo', true)
+            ->first();
+
+        $tokenFila = $usuario ? $this->tokenVigente($usuario, $validado['token']) : null;
+
+        if (! $usuario || ! $tokenFila) {
+            /* Sin token válido no se revela nada (anti-enumeración). */
+            return response()->json(['pregunta' => null], 200);
+        }
+
+        $pregunta = SeguridadUsuario::query()
+            ->where('usuario_id', $usuario->id)
+            ->value('pregunta_secreta');
+
+        return response()->json(['pregunta' => $pregunta], 200);
     }
 
     /* ===================================================================== */
@@ -158,15 +189,8 @@ class RecuperarContrasenaController extends Controller
         $enlace = rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/')
             .'/#/recuperar-contrasena?token='.$tokenClaro.'&correo='.urlencode($usuario->correo);
 
-        /* MAIL_MAILER=log en desarrollo: el mensaje queda en storage/logs */
-        Mail::raw(
-            "VisualGas — restablecimiento de contraseña\n\n"
-            ."Abra este enlace (vence en ".self::TTL_TOKEN." minutos):\n{$enlace}\n\n"
-            .'Si no solicitó el cambio, ignore este mensaje.',
-            function ($mensaje) use ($usuario) {
-                $mensaje->to($usuario->correo)->subject('VisualGas — restablecer contraseña');
-            },
-        );
+        /* NotificacionesCorreo: HTTP si VISUALGAS_MAIL_API_URL; log si no. */
+        $this->correos->restablecimientoContrasena($usuario->correo, $enlace, self::TTL_TOKEN);
 
         EventoSeguridad::create([
             'usuario_id' => $usuario->id,

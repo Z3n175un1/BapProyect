@@ -34,13 +34,19 @@ class RolModulosSeeder extends Seeder
             ],
             'OPERADOR' => [
                 // Mínimos: el administrador puede habilitar módulos individualmente.
-                'ganancias_del_dia', 'inventario', 'asistente',
+                'ganancias_del_dia', 'inventario', 'asistente', 'reporte_global',
             ],
             'CONTADOR' => [
-                'contabilidad', 'comprobantes', 'ganancias_del_dia', 'estadisticas', 'reportes', 'asistente',
+                'contabilidad', 'comprobantes', 'ganancias_del_dia', 'estadisticas', 'reportes', 'asistente', 'reporte_global',
             ],
             'GERENTE' => [
                 'ganancias_del_dia', 'usuarios_activos', 'auditoria', 'estadisticas', 'reportes', 'asistente',
+            ],
+            'AUXILIAR' => [
+                'reportes', 'gestion_cobros', 'cuentas_por_pagar', 'gestion_ventas', 'compras',
+                'registro_ingresos', 'registro_egresos', 'cajas_bancos', 'gestion_clientes',
+                'proveedores', 'comprobantes', 'consulta_ventas', 'consulta_comprobantes',
+                'reporte_global',
             ],
         ];
 

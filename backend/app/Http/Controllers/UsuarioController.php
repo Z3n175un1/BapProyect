@@ -225,6 +225,25 @@ class UsuarioController extends Controller
                 ]);
             }
 
+            /* Al crear la cuenta de un CONTADOR se inicializa la configuración
+               contable de la empresa: desde ese momento se habilita el apartado
+               "Niveles contables" en el Plan de cuentas. */
+            if ((string) $rol->codigo === 'CONTADOR') {
+                foreach ($idsEmpresasAdmin as $empresaId) {
+                    $existeConfig = DB::table(Schema::t('configuracion_contable'))
+                        ->where('empresa_id', $empresaId)
+                        ->exists();
+                    if (! $existeConfig) {
+                        DB::table(Schema::t('configuracion_contable'))->insert([
+                            'empresa_id' => $empresaId,
+                            'niveles' => 4,
+                            'patron' => 'x-x-x-xxxx',
+                            'actualizado_en' => now(),
+                        ]);
+                    }
+                }
+            }
+
             $usuario = Usuario::query()->findOrFail($usuarioId);
         });
 
