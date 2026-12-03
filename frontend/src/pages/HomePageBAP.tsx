@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { obtenerPlanes, type PlanPublico } from "../services/registroApi";
 
 const WHATSAPP_URL = "https://wa.me/59179888444";
 const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=100057361731802";
@@ -7,7 +8,7 @@ const ASSETS = "https://bapweb.netlify.app/assets";
 const navLinks = [
   { id: "inicio", label: "Inicio" },
   { id: "empresa", label: "Empresa" },
-  { id: "servicios", label: "Servicios" },
+  { id: "registrarse", label: "Registrarme" },
   { id: "reconocimientos", label: "Reconocimientos" },
   { id: "clientes", label: "Clientes" },
   { id: "contacto", label: "Contacto" },
@@ -33,16 +34,6 @@ const beneficios = [
     titulo: "Información lista para decidir",
     desc: "Obtén reportes claros y comprensibles que respaldan decisiones rápidas y estratégicas.",
   },
-];
-
-/* Servicio principal: VisualGas (Tabla 3 del proyecto) */
-const funcionesVisualGas = [
-  { titulo: "Ingresos, egresos y mora", desc: "Registro y control de operaciones contables con reglas de validación." },
-  { titulo: "Comprobantes", desc: "Creación y consulta de comprobantes vinculados a cada actividad." },
-  { titulo: "Control de almacenes", desc: "Administración del stock con permisos y trazabilidad de movimientos." },
-  { titulo: "Reportes en PDF y XLS", desc: "Documentos listos para compartir a partir de la información registrada." },
-  { titulo: "Accesos por rol", desc: "Cada usuario accede solo a las funciones y datos autorizados para su perfil." },
-  { titulo: "Asistente virtual", desc: "Consultas en lenguaje natural sobre tu información contable disponible." },
 ];
 
 const certificaciones = [
@@ -76,7 +67,7 @@ const clientes = [
   "Sudamericana Corredores y Asesores de Seguros", "MEDI - MARK", "CORPORACIÓN DE NEGOCIOS MULTIPLE S.R.L.",
   "INTELLIGENT NETWORKING S.R.L.", "Agencia Despachante de Aduana Vilaseca S.R.L.", "ZTE BOLIVIA S.R.L.",
   "UNIVERSAL BROKERS S.A.", "INTERNATIONAL BUSINESS TRADE (BOLIVIA) LIMITADA", "Propuesta de Solución Informática",
-  "BAP S.R.L.", "TECNICOS PROSERTEC S.R.L.", "AGROPECUARIA CHIA CORP BOLIVIA S.A.", "CLUB BOLIVAR",
+  "TECNICOS PROSERTEC S.R.L.", "AGROPECUARIA CHIA CORP BOLIVIA S.A.", "CLUB BOLIVAR",
   "TERRA AZUL SRL", "VIACOLOR LTDA.", "CAMARA REGIONAL DE DESPACHANTES DE ADUANA SANTA CRUZ",
   "AGENCIA DEPACHANTE DE ADUANA TAMENGO S.R.L.", "ABYA YALA TELEVISIÓN", "CAPTURA CONSULTING S.R.L.",
   "SICHUAN HONGHUA EQUIPOS DE PETROLEO S.A. SUCURSAL BOLIVIA",
@@ -212,7 +203,7 @@ function Navbar() {
         <div className="flex items-center gap-3">
           <span className="hidden lg:inline-block">
             <a
-              href="#/"
+              href="#/login"
               className="text-sm font-semibold text-emerald-400 transition-colors hover:text-emerald-300"
             >
               Iniciar sesión
@@ -220,10 +211,10 @@ function Navbar() {
           </span>
           <button
             type="button"
-            onClick={() => scrollToSection("contacto")}
+            onClick={() => (window.location.hash = "#/registrarse")}
             className="hidden rounded-full bg-emerald-400 px-5 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-300 sm:inline-block"
           >
-            Solicitar demostración
+            Quiero mi sistema
           </button>
           <button
             type="button"
@@ -260,7 +251,7 @@ function Navbar() {
           ))}
           <li>
             <a
-              href="#/"
+              href="#/login"
               className="block rounded-lg px-3 py-2 text-sm font-semibold text-emerald-400 hover:bg-white/5 hover:text-emerald-300"
             >
               Iniciar sesión
@@ -300,9 +291,9 @@ function Hero() {
             className="animate-fade-in-up text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl"
             style={{ animationDelay: "100ms" }}
           >
-            Control total de tu contabilidad,{" "}
+            ¿Quieres un sistema{" "}
             <span className="animate-gradient-x bg-gradient-to-r from-emerald-300 via-cyan-300 to-emerald-300 bg-[length:200%_200%] bg-clip-text text-transparent">
-              sin complicaciones
+              contable?
             </span>
           </h1>
 
@@ -310,22 +301,20 @@ function Hero() {
             className="mt-6 max-w-xl animate-fade-in-up text-lg leading-relaxed text-slate-400"
             style={{ animationDelay: "250ms" }}
           >
-            Un sistema contable moderno, seguro y fácil de usar, diseñado para pequeñas y
-            medianas empresas que necesitan eficiencia, control y tranquilidad en su gestión
-            financiera.
+            Registra tu empresa en minutos: eliges tu plan, pagas y tu equipo empieza a operar
+            con VisualGas. Sin trámites complicados.
           </p>
 
           <div
             className="mt-10 flex animate-fade-in-up flex-wrap gap-4"
             style={{ animationDelay: "400ms" }}
           >
-            <button
-              type="button"
-              onClick={() => scrollToSection("contacto")}
+            <a
+              href="#/registrarse"
               className="rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-7 py-3 font-semibold text-slate-950 shadow-xl shadow-emerald-500/25 transition-all duration-300 hover:-translate-y-1 hover:shadow-emerald-400/40"
             >
-              Solicitar demostración
-            </button>
+              Quiero mi sistema contable
+            </a>
             <a
               href={WHATSAPP_URL}
               target="_blank"
@@ -394,29 +383,103 @@ function Empresa() {
   );
 }
 
-function Servicios() {
+const PASOS_REGISTRO = [
+  {
+    titulo: "Crea tu cuenta",
+    desc: "Registra tus datos, tu empresa y acepta los términos. Solo toma unos minutos.",
+  },
+  {
+    titulo: "Elige tu plan y paga",
+    desc: "Selecciona el plan ideal y adjunta tu comprobante de pago (QR o transferencia).",
+  },
+  {
+    titulo: "Empieza a operar",
+    desc: "Confirmamos tu pago y tu cuenta de Supervisor queda activa con tu suscripción.",
+  },
+];
+
+function Registrarse() {
+  const [planes, setPlanes] = useState<PlanPublico[]>([]);
+
+  useEffect(() => {
+    let cancelado = false;
+    obtenerPlanes()
+      .then((datos) => {
+        if (!cancelado) setPlanes(datos.planes);
+      })
+      .catch(() => {
+        /* La sección muestra el CTA igual; los planes se ven en el wizard. */
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
   return (
-    <section id="servicios" className="bg-slate-900/50 py-24">
+    <section id="registrarse" className="bg-slate-900/50 py-24">
       <div className="mx-auto max-w-7xl px-6">
-        <SectionTitle eyebrow="Nuestro servicio principal" title="Sistema contable VisualGas">
-          Una plataforma que centraliza tu información contable, con mejor rendimiento,
-          mantenimiento sencillo y una base lista para crecer.
+        <SectionTitle eyebrow="Registro" title="¿Quieres un sistema contable?">
+          Empieza hoy mismo: crea la cuenta de tu empresa, elige un plan y adjunta tu
+          comprobante de pago. Nosotros activamos tu sistema.
         </SectionTitle>
 
-        <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {funcionesVisualGas.map((f, i) => (
-            <Reveal key={f.titulo} delay={(i % 3) * 100}>
+        <div className="mt-16 grid gap-5 sm:grid-cols-3">
+          {PASOS_REGISTRO.map((paso, i) => (
+            <Reveal key={paso.titulo} delay={i * 120}>
               <article className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-slate-950 p-7 transition-all duration-300 hover:-translate-y-1 hover:border-cyan-400/40 hover:shadow-xl hover:shadow-cyan-500/10">
                 <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-cyan-400/0 blur-2xl transition-all duration-500 group-hover:bg-cyan-400/20" />
                 <div className="relative mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-400/10 font-semibold text-cyan-300 ring-1 ring-cyan-400/20 transition-transform duration-300 group-hover:scale-110">
                   {String(i + 1).padStart(2, "0")}
                 </div>
-                <h3 className="relative text-lg font-semibold text-white">{f.titulo}</h3>
-                <p className="relative mt-2 text-sm leading-relaxed text-slate-400">{f.desc}</p>
+                <h3 className="relative text-lg font-semibold text-white">{paso.titulo}</h3>
+                <p className="relative mt-2 text-sm leading-relaxed text-slate-400">{paso.desc}</p>
               </article>
             </Reveal>
           ))}
         </div>
+
+        {planes.length > 0 && (
+          <Reveal delay={200}>
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:max-w-3xl lg:mx-auto">
+              {planes.map((plan) => (
+                <div
+                  key={plan.plan_id}
+                  className="rounded-2xl border border-emerald-400/30 bg-gradient-to-b from-emerald-400/10 to-transparent p-7 text-center"
+                >
+                  <h3 className="text-sm font-bold uppercase tracking-widest text-emerald-300">{plan.nombre}</h3>
+                  <p className="mt-3 text-3xl font-bold text-white">
+                    {plan.precio.toLocaleString("es-BO")}{" "}
+                    <span className="text-sm font-medium text-slate-400">{plan.moneda}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {plan.duracion_meses === 1 ? "1 mes de servicio" : `${plan.duracion_meses} meses de servicio`}
+                  </p>
+                  {plan.descripcion && (
+                    <p className="mt-3 text-xs leading-relaxed text-slate-500">{plan.descripcion}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        )}
+
+        <Reveal delay={300}>
+          <div className="mt-12 text-center">
+            <a
+              href="#/registrarse"
+              className="inline-block rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-9 py-3.5 font-semibold text-slate-950 shadow-xl shadow-emerald-500/25 transition-all duration-300 hover:-translate-y-1 hover:shadow-emerald-400/40"
+            >
+              Registrarme ahora
+            </a>
+            <p className="mt-4 text-sm text-slate-500">
+              ¿Dudas? Escríbenos por{" "}
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-400 hover:text-emerald-300">
+                WhatsApp
+              </a>
+              .
+            </p>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -561,7 +624,7 @@ export default function HomePageBAP() {
       <main>
         <Hero />
         <Empresa />
-        <Servicios />
+        <Registrarse />
         <Reconocimientos />
         <Clientes />
         <Contacto />

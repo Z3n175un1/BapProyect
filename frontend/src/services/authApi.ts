@@ -44,6 +44,16 @@ export async function cerrarSesion(token: string): Promise<void> {
   }
 }
 
+/** POST /auth/empresa-principal — marca por defecto entre las empresas asignadas. */
+export async function cambiarEmpresaPrincipal(token: string, empresaId: number): Promise<string> {
+  const datos = await apiRequest<{ message: string }>('/auth/empresa-principal', {
+    method: 'POST',
+    token,
+    body: { empresa_id: empresaId },
+  })
+  return datos.message
+}
+
 /** POST /auth/perfil — actualiza nombre visible y/o correo de la cuenta propia. */
 export async function actualizarPerfil(
   token: string,
@@ -83,6 +93,15 @@ export function restablecerContrasena(entrada: RestablecerEntrada): Promise<void
   })
 }
 
+/** POST /auth/recuperar/pregunta — trae la pregunta secreta si el token es vigente. */
+export async function obtenerPreguntaRecuperacion(correo: string, token: string): Promise<string | null> {
+  const datos = await apiRequest<{ pregunta: string | null }>('/auth/recuperar/pregunta', {
+    method: 'POST',
+    body: { correo: correo.trim().toLowerCase(), token },
+  })
+  return datos.pregunta
+}
+
 function aSesionPayload(dto: DtoSesion): SesionPayload {
   return {
     status: 'OK',
@@ -96,10 +115,17 @@ function aSesionPayload(dto: DtoSesion): SesionPayload {
       empresas: dto.usuario.empresas,
       /* Transición hacia FASE D: filtro mock del menú por primer rol
          backend; será sustituido por modulos[] reales del backend. */
-      role: dto.usuario.roles.includes('ADMINISTRADOR') ? 'admin' : 'contador',
+      role: dto.usuario.roles.includes('ADMINISTRADOR')
+        ? 'admin'
+        : dto.usuario.roles.includes('SUPERVISOR')
+          ? 'supervisor'
+          : dto.usuario.roles.includes('AUXILIAR')
+            ? 'auxiliar'
+            : 'contador',
       requiereCambioContrasena: dto.usuario.requiere_cambio_contrasena === true,
       totpPendiente: dto.usuario.totp_pendiente === true,
       totpConfigurado: dto.usuario.totp_configurado === true,
+      empresaPrincipalId: dto.usuario.empresa_principal > 0 ? dto.usuario.empresa_principal : undefined,
     },
     modulos: dto.modulos,
   }

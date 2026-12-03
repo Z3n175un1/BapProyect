@@ -3,8 +3,8 @@ import DashboardLayout from '../components/layout/DashboardLayout'
 import Icon, { type IconName } from '../components/ui/Icon'
 import { useAuth } from '../context/AuthContext'
 import { HOME_ROUTE } from '../utils/routes'
-import { initialsOf, roleLabel } from '../utils/format'
-import { activar2FA, actualizarPerfil, cambiarContrasena, preparar2FA, type Setup2FA } from '../services/authApi'
+import { initialsOf } from '../utils/format'
+import { activar2FA, actualizarPerfil, cambiarEmpresaPrincipal, cambiarContrasena, preparar2FA, type Setup2FA } from '../services/authApi'
 import { ApiError } from '../services/http'
 
 /**
@@ -32,6 +32,11 @@ export default function UsuarioConfiguracion() {
   const [errorCorreo, setErrorCorreo] = useState<string | undefined>()
   const [mensajeCorreo, setMensajeCorreo] = useState<string | undefined>()
 
+  /* Empresa principal: cambio inmediato, sin modo edición. */
+  const [guardandoEmpresa, setGuardandoEmpresa] = useState(false)
+  const [errorEmpresa, setErrorEmpresa] = useState<string | undefined>()
+  const [mensajeEmpresa, setMensajeEmpresa] = useState<string | undefined>()
+
   const [claveActual, setClaveActual] = useState('')
   const [claveNueva, setClaveNueva] = useState('')
   const [claveRepetir, setClaveRepetir] = useState('')
@@ -49,6 +54,8 @@ export default function UsuarioConfiguracion() {
   if (!user) return null
 
   const iniciando: boolean = user.requiereCambioContrasena === true || user.totpPendiente === true
+  /* Empresa por defecto: la marcada como principal (o la primera asignada). */
+  const empresaDefectoId: number = user.empresaPrincipalId ?? user.empresas[0]?.id ?? 0
 
   const iniciarEdicionNombre = () => {
     setNombreBorrador(user.name)
@@ -104,6 +111,22 @@ export default function UsuarioConfiguracion() {
       setErrorCorreo(error instanceof ApiError ? error.message : 'No se pudo actualizar el correo.')
     } finally {
       setGuardandoCorreo(false)
+    }
+  }
+
+  const cambiarEmpresa = async (empresaId: number) => {
+    if (!token) return
+    setGuardandoEmpresa(true)
+    setErrorEmpresa(undefined)
+    setMensajeEmpresa(undefined)
+    try {
+      setMensajeEmpresa(await cambiarEmpresaPrincipal(token, empresaId))
+      await refrescarSesion()
+    } catch (error) {
+      setErrorEmpresa(error instanceof ApiError ? error.message : 'No se pudo cambiar la empresa.')
+      await refrescarSesion()
+    } finally {
+      setGuardandoEmpresa(false)
     }
   }
 
@@ -207,6 +230,7 @@ export default function UsuarioConfiguracion() {
 
         {mensajeNombre && <AvisoCorrecto>{mensajeNombre}</AvisoCorrecto>}
         {mensajeCorreo && <AvisoCorrecto>{mensajeCorreo}</AvisoCorrecto>}
+        {mensajeEmpresa && <AvisoCorrecto>{mensajeEmpresa}</AvisoCorrecto>}
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* ---------------------------------------------------------- */}
@@ -232,7 +256,7 @@ export default function UsuarioConfiguracion() {
             </header>
 
             <div className="px-6 pb-6 pt-0">
-              <div className="-mt-10 flex items-end justify-between">
+              <div className="mt-5 flex items-end justify-between">
                 <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-pineapple-400 text-2xl font-bold text-navy-950 shadow-lg ring-4 ring-white">
                   {initialsOf(user.name)}
                 </span>
@@ -272,7 +296,6 @@ export default function UsuarioConfiguracion() {
                   <div className="group flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="truncate text-lg font-bold text-navy-950">{user.name}</h3>
-                      <p className="text-sm text-navy-500">{roleLabel(user.role)}</p>
                     </div>
                     <button
                       type="button"
@@ -335,17 +358,30 @@ export default function UsuarioConfiguracion() {
                     )}
                   </div>
                 </div>
-                <Fila
-                  icono="briefcase"
-                  etiqueta="Empresas"
-                  valor={user.empresas.map((e) => e.razon_social).join(', ') || 'Sin empresa asignada'}
-                />
-                <Fila icono="shield" etiqueta="Rol del sistema" valor={roleLabel(user.role)} />
-                <Fila
-                  icono="id-card"
-                  etiqueta="ID de usuario"
-                  valor={`#${String(user.id).padStart(4, '0')}`}
-                />
+                <div>
+                  <Fila
+                    icono="briefcase"
+                    etiqueta="Empresa por defecto"
+                    valor={user.empresas.map((empresa) => empresa.razon_social).join(', ') || 'Sin empresa asignada'}
+                  />
+                  <div className="mt-2 pl-11">
+                    <select
+                      value={String(empresaDefectoId)}
+                      disabled={guardandoEmpresa || user.empresas.length < 2}
+                      onChange={(e) => void cambiarEmpresa(Number(e.target.value))}
+                      className="w-full max-w-xs rounded-lg border border-navy-200 bg-white px-3 py-1.5 text-sm text-navy-700 disabled:cursor-not-allowed disabled:bg-navy-50 disabled:text-navy-400 disabled:opacity-60 focus:border-pineapple-400 focus:outline-none focus:ring-2 focus:ring-pineapple-200"
+                      aria-label="Empresa por defecto"
+                      title={user.empresas.length < 2 ? 'Sólo tienes una empresa asignada' : 'Cambia tu empresa por defecto'}
+                    >
+                      {user.empresas.map((empresa) => (
+                        <option key={empresa.id} value={String(empresa.id)}>{empresa.razon_social}</option>
+                      ))}
+                    </select>
+                    {errorEmpresa && (
+                      <p className="mt-1 text-xs font-medium text-red-600" role="alert">{errorEmpresa}</p>
+                    )}
+                  </div>
+                </div>
               </dl>
             </div>
           </section>

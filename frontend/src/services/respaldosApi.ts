@@ -1,4 +1,4 @@
-import { apiRequest } from './http'
+import { apiDescarga, apiRequest } from './http'
 
 /**
  * FASE F — endpoint del módulo `respaldos` (registro informativo de backups).
@@ -27,4 +27,19 @@ export async function listarRespaldos(token: string, busqueda?: string): Promise
     ? `/respaldos?busqueda=${encodeURIComponent(busqueda.trim())}`
     : '/respaldos'
   return apiRequest<RespaldosListado>(ruta, { token })
+}
+
+/** POST /respaldos — lanza pg_dump (esquemas test + global) y registra la fila. */
+export async function crearRespaldo(token: string, descripcion?: string): Promise<RespaldoItem> {
+  const datos = await apiRequest<{ message: string; respaldo: RespaldoItem }>('/respaldos', {
+    method: 'POST',
+    token,
+    body: descripcion && descripcion.trim() ? { descripcion: descripcion.trim() } : {},
+  })
+  return datos.respaldo
+}
+
+/** GET /respaldos/{id}/descargar — descarga el archivo .dump del respaldo. */
+export function descargarRespaldo(token: string, id: number, nombre: string): Promise<void> {
+  return apiDescarga(token, `/respaldos/${id}/descargar`, nombre)
 }

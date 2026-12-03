@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 export interface OpcionesPeticion {
-  method?: 'GET' | 'POST' | 'PUT'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   token?: string | null
   signal?: AbortSignal

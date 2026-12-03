@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Icon, { type IconName } from '../ui/Icon'
+import FormDrawer from '../ui/FormDrawer'
 import type { ModuleLink } from '../../types/dashboard'
 import { useAuth } from '../../context/AuthContext'
-import { listarRespaldos, type EstadoRespaldo, type RespaldoItem } from '../../services/respaldosApi'
+import {
+  crearRespaldo,
+  descargarRespaldo,
+  listarRespaldos,
+  type EstadoRespaldo,
+  type RespaldoItem,
+} from '../../services/respaldosApi'
 import { ApiError, apiDescarga } from '../../services/http'
 
 /** Etiquetas y colores por estado del respaldo (CHECK de 03_respaldos.sql). */
@@ -45,17 +52,25 @@ function tamano(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
-/** Panel REAL del módulo respaldos: fechas y estados del registro de backups. */
+/** Panel REAL del módulo respaldos: crear, descargar y observar el ciclo de backups. */
 export default function RespaldosModule({ module }: { module: ModuleLink }) {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const esAdmin = user?.roles.includes('ADMINISTRADOR') ?? false
 
   const [respaldos, setRespaldos] = useState<RespaldoItem[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | undefined>()
+  const [aviso, setAviso] = useState<string | undefined>()
 
   const [busqueda, setBusqueda] = useState('')
   const [busquedaAplicada, setBusquedaAplicada] = useState('')
   const [descargandoPdf, setDescargandoPdf] = useState(false)
+
+  /* Modal de creación + estado de descargas por id. */
+  const [modalCrear, setModalCrear] = useState(false)
+  const [descripcionNueva, setDescripcionNueva] = useState('')
+  const [creando, setCreando] = useState(false)
+  const [descargandoId, setDescargandoId] = useState<number | null>(null)
 
   /* Reporte PDF del registro (dompdf en el backend). */
   const descargarPdf = async () => {
@@ -93,6 +108,42 @@ export default function RespaldosModule({ module }: { module: ModuleLink }) {
 
   const aplicarBusqueda = () => setBusquedaAplicada(busqueda)
 
+  /* POST /respaldos — lanza pg_dump en el servidor y registra la fila. */
+  const crear = async () => {
+    if (!token) return
+    setCreando(true)
+    setError(undefined)
+    try {
+      const nuevo = await crearRespaldo(token, descripcionNueva)
+      setModalCrear(false)
+      setDescripcionNueva('')
+      setAviso(`Respaldo creado: ${nuevo.nombre} (${tamano(nuevo.tamano_bytes)}).`)
+      await listar(busquedaAplicada)
+    } catch (exception) {
+      setError(exception instanceof ApiError ? exception.message : 'No se pudo crear el respaldo.')
+    } finally {
+      setCreando(false)
+    }
+  }
+
+  /* GET /respaldos/{id}/descargar — descarga del .dump generado. */
+  const descargar = async (respaldo: RespaldoItem) => {
+    if (!token) return
+    setDescargandoId(respaldo.id)
+    setError(undefined)
+    try {
+      await descargarRespaldo(token, respaldo.id, respaldo.nombre)
+    } catch (exception) {
+      setError(
+        exception instanceof ApiError
+          ? exception.message
+          : `No se pudo descargar el respaldo ${respaldo.nombre}.`,
+      )
+    } finally {
+      setDescargandoId(null)
+    }
+  }
+
   const resumen = useMemo(() => {
     const exitosos = respaldos.filter((r) => r.estado === 'EXITOSO').length
     const ultimo = respaldos[0] ?? null
@@ -117,7 +168,20 @@ export default function RespaldosModule({ module }: { module: ModuleLink }) {
         </span>
       </header>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {esAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setAviso(undefined)
+              setModalCrear(true)
+            }}
+            className="inline-flex items-center gap-2 rounded-full bg-navy-950 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-navy-800"
+          >
+            <Icon name="plus" className="h-3.5 w-3.5" />
+            Crear respaldo
+          </button>
+        )}
         <button
           type="button"
           onClick={descargarPdf}
@@ -128,6 +192,13 @@ export default function RespaldosModule({ module }: { module: ModuleLink }) {
           {descargandoPdf ? 'Generando PDF…' : 'Descargar reporte PDF'}
         </button>
       </div>
+
+      {aviso && !error && (
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="status">
+          <Icon name="check-circle" className="mt-0.5 h-5 w-5 shrink-0" />
+          <p>{aviso}</p>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
@@ -202,8 +273,25 @@ export default function RespaldosModule({ module }: { module: ModuleLink }) {
                     {tamano(respaldo.tamano_bytes)}
                   </span>
                   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ESTADO[respaldo.estado].clase}`}>
+                    <Icon name={ESTADO[respaldo.estado].icono} className="h-3 w-3" />
                     {ESTADO[respaldo.estado].label}
                   </span>
+                  {esAdmin && respaldo.estado === 'EXITOSO' && (
+                    <button
+                      type="button"
+                      onClick={() => void descargar(respaldo)}
+                      disabled={descargandoId === respaldo.id}
+                      title={descargandoId === respaldo.id ? 'Descargando…' : 'Descargar respaldo (.dump)'}
+                      aria-label={`Descargar ${respaldo.nombre}`}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-navy-400 transition-colors hover:bg-navy-100 hover:text-navy-800 disabled:opacity-50"
+                    >
+                      {descargandoId === respaldo.id ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                      ) : (
+                        <Icon name="download" className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -212,9 +300,47 @@ export default function RespaldosModule({ module }: { module: ModuleLink }) {
       </section>
 
       <p className="text-xs text-navy-400">
-        El respaldo del sistema se ejecuta por el ciclo del servidor; la interfaz consulta
-        fechas y estados (R01 de database/sql/03_respaldos.sql).
+        La creación ejecuta pg_dump de los esquemas del sistema en el servidor y registra
+        la fila con el peso real del archivo; la descarga entrega el .dump generado
+        (database/sql/03_respaldos.sql).
       </p>
+
+      {/* --- Panel lateral: crear respaldo --- */}
+      {modalCrear && (
+        <FormDrawer
+          titulo="Crear respaldo"
+          subtitulo="Copia completa de los esquemas del sistema (formato pg_dump)."
+          textoEnviar="Crear respaldo"
+          enviando={creando}
+          onClose={() => setModalCrear(false)}
+          onSubmit={(e) => {
+            e.preventDefault()
+            void crear()
+          }}
+          ancho="sm"
+        >
+          <div className="space-y-4">
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-widest text-navy-500">Descripción (opcional)</span>
+              <textarea
+                value={descripcionNueva}
+                onChange={(e) => setDescripcionNueva(e.target.value)}
+                maxLength={200}
+                rows={3}
+                placeholder="Ej.: Respaldo antes de la actualización de noviembre"
+                className="mt-1.5 w-full resize-none rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 placeholder:text-navy-300 focus:border-pineapple-400 focus:outline-none focus:ring-2 focus:ring-pineapple-200"
+              />
+            </label>
+            <div className="flex items-start gap-2.5 rounded-xl bg-white p-3 text-xs text-navy-700 ring-1 ring-navy-100">
+              <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0 text-pineapple-600" />
+              <p>
+                El servidor ejecutará la copia de la base de datos ahora mismo.
+                Al finalizar quedará registrada en el historial con su tamaño real.
+              </p>
+            </div>
+          </div>
+        </FormDrawer>
+      )}
     </div>
   )
 }

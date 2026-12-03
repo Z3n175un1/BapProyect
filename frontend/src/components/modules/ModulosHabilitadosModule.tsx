@@ -283,9 +283,8 @@ export default function ModulosHabilitadosModule({ module }: { module: ModuleLin
 
       {/* Confirmación con motivo (trazabilidad cambiado_por + motivo) */}
       {pendiente && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <div className="fixed inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => (enviandoCambio ? undefined : setPendiente(null))} aria-hidden="true" />
-          <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-navy-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="text-lg font-bold text-navy-950">
               {pendiente.destino ? 'Habilitar módulo' : 'Deshabilitar módulo'}
             </h2>

@@ -25,6 +25,9 @@ export function initialsOf(name: string): string {
     .join('')
 }
 
-export function roleLabel(role: 'admin' | 'contador'): string {
-  return role === 'admin' ? 'Administrador' : 'Contador'
+export function roleLabel(role: 'admin' | 'supervisor' | 'contador' | 'auxiliar'): string {
+  if (role === 'admin') return 'Administrador'
+  if (role === 'supervisor') return 'Supervisor'
+  if (role === 'auxiliar') return 'Auxiliar'
+  return 'Contador'
 }

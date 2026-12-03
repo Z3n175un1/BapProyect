@@ -1,6 +1,6 @@
 import type { IconName } from '../components/ui/Icon'
 
-export type UserRole = 'admin' | 'contador'
+export type UserRole = 'admin' | 'supervisor' | 'contador' | 'auxiliar'
 
 export type ModuleSlug =
   | 'dashboard'
@@ -10,9 +10,36 @@ export type ModuleSlug =
   | 'respaldos'
   | 'estadisticas'
   | 'asistente'
-  | 'contabilidad'
-  | 'finanzas'
+  | 'comprobantes'
   | 'reportes'
+  | 'reporte-global'
+  | 'creacion-roles'
+  | 'log'
+  | 'libro-contable'
+  | 'plan-cuentas'
+  | 'periodos-contables'
+  | 'reportes-contables'
+  | 'descarga-reportes'
+  | 'graficos-estadisticos'
+  | 'registro-ingresos'
+  | 'registro-egresos'
+  | 'inventario'
+  | 'gestion-clientes'
+  | 'gestion-ventas'
+  | 'gestion-cobros'
+  | 'consulta-actividades'
+  | 'consulta-informacion'
+  | 'registro-operaciones-autorizadas'
+  | 'consulta-ventas'
+  | 'consulta-cobros'
+  | 'consulta-comprobantes'
+  | 'proveedores'
+  | 'compras'
+  | 'cuentas-por-pagar'
+  | 'cajas-bancos'
+  | 'empresa'
+  | 'suscripcion'
+  | 'configuracion'
 
 export type ModuleStatus = 'Activo' | 'En desarrollo'
 
@@ -26,7 +53,7 @@ export interface ModuleLink {
   label: string
   description: string
   icon: IconName
-  section: 'General' | 'Gestión' | 'Sistema' | 'Finanzas'
+  section: 'General' | 'GestiÃ³n' | 'Sistema' | 'Finanzas' | 'Contabilidad' | 'Operaciones' | 'Consultas'
   status: ModuleStatus
   features: ModuleFeature[]
 }
@@ -100,7 +127,7 @@ export interface QuickAction {
 }
 
 /* ------------------------------------------------------------------ */
-/* Módulo Usuarios activos                                             */
+/* MÃ³dulo Usuarios activos                                             */
 /* ------------------------------------------------------------------ */
 
 export type SystemUserStatus = 'activo' | 'inactivo'
@@ -114,13 +141,13 @@ export interface SystemUser {
   department: string
   status: SystemUserStatus
   lastLogin: string
-  /** Iteraciones por día en la última semana (Lun–Dom). */
+  /** Iteraciones por dÃ­a en la Ãºltima semana (Lunâ€“Dom). */
   weeklyActivity: number[]
   memberSince: string
 }
 
 /* ------------------------------------------------------------------ */
-/* Módulo Ganancias del día                                            */
+/* MÃ³dulo Ganancias del mes                                            */
 /* ------------------------------------------------------------------ */
 
 export type EarningsTransactionType = 'ingreso' | 'egreso'
@@ -151,7 +178,7 @@ export interface DailyEarnings {
 }
 
 /* ------------------------------------------------------------------ */
-/* Módulo Contabilidad                                                 */
+/* MÃ³dulo Contabilidad                                                 */
 /* ------------------------------------------------------------------ */
 
 export type AccountingTab =

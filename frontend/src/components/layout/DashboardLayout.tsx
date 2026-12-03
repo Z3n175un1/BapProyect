@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+import { useAuth } from '../../context/AuthContext'
+import { temaDeRol } from '../../utils/roleTheme'
 
 const STORAGE_KEY = 'dashboard:sidebar-collapsed'
 
@@ -11,6 +13,8 @@ type DashboardLayoutProps = {
 
 /** Layout general del dashboard: sidebar + topbar + área de contenido. */
 export default function DashboardLayout({ activeSlug, children }: DashboardLayoutProps) {
+  const { user } = useAuth()
+  const tema = temaDeRol(user?.role)
   const [collapsed, setCollapsed] = useState<boolean>(
     () => window.localStorage.getItem(STORAGE_KEY) === 'true',
   )
@@ -25,7 +29,7 @@ export default function DashboardLayout({ activeSlug, children }: DashboardLayou
   }
 
   return (
-    <div className="min-h-screen bg-neutral-100 font-sans text-navy-950 antialiased">
+    <div className="min-h-screen font-sans text-navy-950 antialiased" style={{ background: tema.fondo }}>
       <Sidebar
         collapsed={collapsed}
         mobileOpen={mobileOpen}
@@ -40,6 +44,7 @@ export default function DashboardLayout({ activeSlug, children }: DashboardLayou
         }`}
       >
         <Topbar onMenuClick={() => setMobileOpen(true)} />
+        <div className="h-1 w-full shrink-0" style={{ background: tema.gradiente }} aria-hidden="true" />
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-7xl">{children}</div>

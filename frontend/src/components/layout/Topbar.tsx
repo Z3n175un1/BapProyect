@@ -4,8 +4,9 @@ import { notificationItems } from '../../data/notifications'
 import { modulesFor } from '../../data/navModules'
 import { useAuth } from '../../context/AuthContext'
 import type { NotificationItem } from '../../types/dashboard'
-import { HOME_ROUTE, LOGIN_ROUTE, LANDING_ROUTE } from '../../utils/routes'
+import { HOME_ROUTE, LOGIN_ROUTE } from '../../utils/routes'
 import { initialsOf, roleLabel } from '../../utils/format'
+import { temaDeRol } from '../../utils/roleTheme'
 import logoNewUrl from '../../assets/logo.new.png'
 
 type TopbarProps = {
@@ -14,6 +15,9 @@ type TopbarProps = {
 
 /** Barra superior (NetSuite-style): identidad, búsqueda global y accesos. */
 export default function Topbar({ onMenuClick }: TopbarProps) {
+  const { user } = useAuth()
+  const tema = temaDeRol(user?.role)
+
   return (
     <header className="sticky top-0 z-20 border-b border-navy-100 bg-white/95 shadow-sm backdrop-blur">
       <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-5">
@@ -35,6 +39,14 @@ export default function Topbar({ onMenuClick }: TopbarProps) {
           <span className="hidden truncate text-sm font-bold text-navy-900 md:block">
             Visual<span className="text-pineapple-600">Gas</span>
           </span>
+          {user && (
+            <span
+              className="hidden shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider lg:inline-flex"
+              style={{ backgroundColor: `${tema.acento}22`, color: tema.acento }}
+            >
+              {tema.etiqueta}
+            </span>
+          )}
         </a>
 
         <SearchBar />
@@ -225,6 +237,7 @@ function NotificationsMenu() {
 
 function ProfileMenu() {
   const { user, logout } = useAuth()
+  const tema = temaDeRol(user?.role)
   const [open, setOpen] = useState(false)
 
   const handleLogout = () => {
@@ -242,7 +255,7 @@ function ProfileMenu() {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-xl p-1.5 pr-2 transition-colors duration-200 hover:bg-navy-50"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pineapple-400 text-sm font-bold text-navy-950 ring-2 ring-white">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-navy-950 ring-2 ring-white" style={{ background: tema.gradiente }}>
           {initialsOf(user.name)}
         </span>
         <span className="hidden text-left md:block">
@@ -286,14 +299,6 @@ function ProfileMenu() {
               >
                 <Icon name="settings" className="h-4 w-4 text-navy-400" />
                 Configuración
-              </a>
-              <a
-                href={LANDING_ROUTE}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-800 transition-colors duration-150 hover:bg-navy-50"
-              >
-                <Icon name="globe" className="h-4 w-4 text-navy-400" />
-                Sitio corporativo
               </a>
             </div>
             <div className="border-t border-navy-50 p-1.5">

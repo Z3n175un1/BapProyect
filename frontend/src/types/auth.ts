@@ -1,41 +1,43 @@
-/** Tipos del flujo de autenticación con la API (FASE C). */
+/** Tipos del flujo de autenticaciÃ³n con la API (FASE C). */
 
 export interface EmpresaSesion {
   id: number
   razon_social: string | null
 }
 
-export type RolVisual = 'admin' | 'contador'
+export type RolVisual = 'admin' | 'supervisor' | 'contador' | 'auxiliar'
 
 /** Usuario tal como lo consume la app; `role` es derivado (ver authApi). */
 export interface UsuarioSesion {
   id: number
   name: string
   email: string
-  /** Códigos de roles del backend (ADMINISTRADOR, CONTADOR, …). */
+  /** CÃ³digos de roles del backend (ADMINISTRADOR, CONTADOR, â€¦). */
   roles: string[]
   role: RolVisual
   empresas: EmpresaSesion[]
-  /** Debe cambiar la contraseña temporall de su cuenta nueva antes de continuar. */
+  /** Cuentas nuevas: deben cambiar la contraseÃ±a temporal antes de continuar. */
   requiereCambioContrasena?: boolean
   /** Cuenta nueva con fila de seguridad pero TOTP sin activar (2FA pendiente). */
   totpPendiente?: boolean
-  /** El segundo factor ya quedó activado. */
+  /** El segundo factor ya quedÃ³ activado. */
   totpConfigurado?: boolean
+  /** Empresa seÃ±alada como principal (0 = sin asignaciÃ³n aÃºn). */
+  empresaPrincipalId?: number
 }
 
-/** ¿El usuario aún debe completar la seguridad de su cuenta nueva? */
+/** Â¿El usuario aÃºn debe completar la seguridad de su cuenta nueva? */
 export function seguridadPendiente(usuario: UsuarioSesion): boolean {
   return usuario.requiereCambioContrasena === true || usuario.totpPendiente === true
 }
 
-/** Respuesta de sesión completa (login directo, 2FA o /auth/me). */
+/** Respuesta de sesiÃ³n completa (login directo, 2FA o /auth/me). */
 export interface SesionPayload {
   status: 'OK'
   token: string
   inactividad_minutos: number
   usuario: UsuarioSesion
-  /** Slugs de módulos autorizados (dash, p. ej. 'usuarios-activos'). */
+  /** Slugs de mÃ³dulos autorizados (dash, p. ej. 'usuarios-activos'). */
   modulos: string[]
 }
 
@@ -62,6 +64,7 @@ export interface DtoSesion {
     requiere_cambio_contrasena: boolean
     totp_pendiente: boolean
     totp_configurado: boolean
+    empresa_principal: number
   }
   modulos: string[]
 }

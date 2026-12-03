@@ -6,10 +6,9 @@ import TextField from '../components/login/TextField'
 import PasswordToggle from '../components/login/PasswordToggle'
 import SubmitButton from '../components/login/SubmitButton'
 import StatusMessage from '../components/login/StatusMessage'
-import DemoCredentialsHint from '../components/login/DemoCredentialsHint'
 import SoundToggle from '../components/login/SoundToggle'
 import BrandPanel from '../components/login/BrandPanel'
-import { solicitarRecuperacion, restablecerContrasena } from '../services/authApi'
+import { obtenerPreguntaRecuperacion, solicitarRecuperacion, restablecerContrasena } from '../services/authApi'
 import { ApiError } from '../services/http'
 import type { LoginFormErrors } from '../types/login'
 import loadSpinnerUrl from '../assets/loadingspinner.png'
@@ -162,7 +161,6 @@ function LoginView({
 
           {status !== 'success' && (
             <footer className="mt-8 animate-fade-in-up" style={{ animationDelay: '500ms' }}>
-              <DemoCredentialsHint />
               <a
                 href={LANDING_ROUTE}
                 className="mt-6 flex items-center justify-center gap-2 text-xs font-medium text-navy-400 transition-colors duration-300 hover:text-navy-700"
@@ -385,6 +383,7 @@ function SolicitarForm() {
 
 function RestablecerForm({ token, correoInicial }: { token: string; correoInicial?: string }) {
   const [correo, setCorreo] = useState(correoInicial ?? '')
+  const [pregunta, setPregunta] = useState<string | null>(null)
   const [respuesta, setRespuesta] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
@@ -392,6 +391,22 @@ function RestablecerForm({ token, correoInicial }: { token: string; correoInicia
   const [estado, setEstado] = useState<'solicitud' | 'listo'>('solicitud')
   const [enviando, setEnviando] = useState(false)
   const [serverError, setServerError] = useState<string | undefined>()
+
+  /* Trae la pregunta secreta al montarse (necesita token vigente). */
+  useEffect(() => {
+    if (!token || !correoInicial) return
+    let activo = true
+    obtenerPreguntaRecuperacion(correoInicial, token)
+      .then((preguntaServidor) => {
+        if (activo) setPregunta(preguntaServidor)
+      })
+      .catch(() => {
+        /* Sin pregunta no bloqueamos el flujo (anti-enumeración). */
+      })
+    return () => {
+      activo = false
+    }
+  }, [token, correoInicial])
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -468,10 +483,20 @@ function RestablecerForm({ token, correoInicial }: { token: string; correoInicia
           error={errors.correo}
         />
 
+        {pregunta && (
+          <div className="animate-fade-in-up flex items-start gap-3 rounded-xl border border-pineapple-200 bg-pineapple-50 p-4" role="note">
+            <span aria-hidden="true" className="text-lg leading-none">❓</span>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-pineapple-600">Pregunta secreta</p>
+              <p className="mt-0.5 text-sm font-semibold text-navy-900">{pregunta}</p>
+            </div>
+          </div>
+        )}
+
         <TextField
           type="text"
-          label="Respuesta secreta"
-          placeholder="Tu respuesta secreta"
+          label={pregunta ? 'Tu respuesta secreta' : 'Respuesta secreta'}
+          placeholder={pregunta ? 'Escribe tu respuesta' : 'Tu respuesta secreta'}
           autoComplete="off"
           value={respuesta}
           onChange={(event) => {

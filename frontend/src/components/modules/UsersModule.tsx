@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import Icon from '../ui/Icon'
+import FormDrawer from '../ui/FormDrawer'
 import KpiCard from '../dashboard/KpiCard'
 import { useAuth } from '../../context/AuthContext'
 import { ApiError, apiDescarga } from '../../services/http'
@@ -355,85 +356,91 @@ export default function UsersModule() {
       </section>
 
       {/* -------------------------------------------------------------- */}
-      {/* Modal alta/edición                                              */}
+      {/* Panel lateral alta/edición                                      */}
       {/* -------------------------------------------------------------- */}
       {modalAbierto && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4" role="dialog" aria-modal="true" aria-label={tituloModal}>
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-xl">
-            <header className="flex items-center justify-between border-b border-navy-100 px-5 py-4">
-              <h2 className="text-base font-bold text-navy-950">{tituloModal}</h2>
-              <button type="button" onClick={() => setModalAbierto(false)} className="rounded-md p-1.5 text-navy-300 transition hover:text-navy-700" aria-label="Cerrar">
-                <Icon name="x" className="h-4 w-4" />
-              </button>
-            </header>
-            <form onSubmit={enviarModal} className="space-y-3 px-5 py-4">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-navy-600">Nombre completo</span>
-                <input
-                  name="nombre_completo"
-                  required
-                  minLength={3}
-                  maxLength={160}
-                  defaultValue={editandoA?.nombre_completo ?? ''}
-                  className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm focus:border-pineapple-400 focus:outline-none focus:ring-2 focus:ring-pineapple-200"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-navy-600">Correo electrónico</span>
-                <input
-                  name="correo"
-                  type="email"
-                  required
-                  maxLength={120}
-                  defaultValue={editandoA?.correo ?? ''}
-                  className="w-full rounded-lg border border-navy-200 px-3 py-2 text-sm focus:border-pineapple-400 focus:outline-none focus:ring-2 focus:ring-pineapple-200"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-navy-600">Rol asignado</span>
-                <select
-                  name="rol_codigo"
-                  required
-                  defaultValue={editandoA?.roles[0] ?? ''}
-                  className="w-full rounded-lg border border-navy-200 bg-white px-3 py-2 text-sm font-medium text-navy-700 focus:border-pineapple-400 focus:outline-none focus:ring-2 focus:ring-pineapple-200"
-                >
-                  <option value="" disabled>Selecciona un rol…</option>
-                  {roles.map((r) => (
-                    <option key={r.codigo} value={r.codigo}>{r.codigo} — {r.nombre}</option>
-                  ))}
-                </select>
-              </label>
+        <FormDrawer
+          titulo={tituloModal}
+          subtitulo={editandoA
+            ? 'Los cambios se aplican al instante en el servidor'
+            : 'Se generarán credenciales y el 2FA queda pendiente'}
+          textoEnviar={editandoA ? 'Guardar cambios' : 'Crear cuenta'}
+          enviando={guardandoModal}
+          onClose={() => setModalAbierto(false)}
+          onSubmit={enviarModal}
+          ancho="md"
+        >
+          <div className="space-y-4">
+            <label className="block">
+              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-navy-600">
+                Nombre completo
+                <span className="text-[10px] font-normal text-navy-300">mín. 3 caracteres</span>
+              </span>
+              <input
+                name="nombre_completo"
+                required
+                minLength={3}
+                maxLength={160}
+                placeholder="Ej.: María Fernanda Quispe"
+                defaultValue={editandoA?.nombre_completo ?? ''}
+                className="w-full rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 outline-none transition-all duration-200 placeholder:text-navy-300 focus:border-pineapple-400 focus:bg-white focus:ring-4 focus:ring-pineapple-100"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-navy-600">
+                Correo electrónico
+                <span className="text-[10px] font-normal text-navy-300">será su usuario de acceso</span>
+              </span>
+              <input
+                name="correo"
+                type="email"
+                required
+                maxLength={120}
+                placeholder="nombre.apellido@bap.com.bo"
+                defaultValue={editandoA?.correo ?? ''}
+                className="w-full rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 outline-none transition-all duration-200 placeholder:text-navy-300 focus:border-pineapple-400 focus:bg-white focus:ring-4 focus:ring-pineapple-100"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-navy-600">Rol asignado</span>
+              <select
+                name="rol_codigo"
+                required
+                defaultValue={editandoA?.roles[0] ?? ''}
+                className="w-full rounded-xl border border-navy-200 bg-white px-3.5 py-2.5 text-sm font-medium text-navy-700 outline-none transition-all duration-200 focus:border-pineapple-400 focus:ring-4 focus:ring-pineapple-100"
+              >
+                <option value="" disabled>Selecciona un rol…</option>
+                {roles.map((r) => (
+                  <option key={r.codigo} value={r.codigo}>{r.codigo} — {r.nombre}</option>
+                ))}
+              </select>
+            </label>
 
-              {errorModal && <p className="text-xs font-medium text-red-600" role="alert">{errorModal}</p>}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalAbierto(false)} className="rounded-lg px-3 py-2 text-xs font-semibold text-navy-500 transition hover:text-navy-800">
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={guardandoModal}
-                  className="rounded-lg bg-pineapple-400 px-4 py-2 text-xs font-bold text-navy-950 transition hover:bg-pineapple-500 disabled:opacity-50"
-                >
-                  {guardandoModal ? 'Guardando…' : editandoA ? 'Guardar cambios' : 'Crear cuenta'}
-                </button>
-              </div>
-              {!editandoA && (
-                <p className="text-[11px] leading-relaxed text-navy-400">
-                  La cuenta nace <strong>inactiva de configuración</strong>: contraseña temporal +
-                  2FA pendiente. Al crearla recibirás sus credenciales para entregarlas.
+            {!editandoA && (
+              <div className="flex items-start gap-2.5 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+                <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <p className="text-[11px] leading-relaxed text-amber-800">
+                  La cuenta nace con <strong>contraseña temporal y 2FA pendiente</strong>:
+                  al crearla verás sus credenciales una sola vez para entregárselas al usuario.
                 </p>
-              )}
-            </form>
+              </div>
+            )}
+
+            {errorModal && (
+              <p className="flex items-start gap-2 text-xs font-medium text-red-600" role="alert">
+                <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />
+                {errorModal}
+              </p>
+            )}
           </div>
-        </div>
+        </FormDrawer>
       )}
 
       {/* -------------------------------------------------------------- */}
       {/* Modal credenciales de cuenta nueva (una sola vez)               */}
       {/* -------------------------------------------------------------- */}
       {cuentaNueva && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4" role="dialog" aria-modal="true" aria-label="Credenciales de la cuenta nueva">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/70 p-4" role="dialog" aria-modal="true" aria-label="Credenciales de la cuenta nueva">
           <div className="w-full max-w-md rounded-2xl bg-white shadow-xl">
             <header className="flex items-center justify-between border-b border-navy-100 px-5 py-4">
               <div>

@@ -1,9 +1,155 @@
+import { useEffect, useMemo, useState } from 'react'
 import Icon from '../ui/Icon'
-import { moduleSectionsFor } from '../../data/navModules'
 import { useAuth } from '../../context/AuthContext'
-import { HOME_ROUTE, LANDING_ROUTE } from '../../utils/routes'
+import {
+  clavesAncestras,
+  contieneSlug,
+  navigationFor,
+  primerSlug,
+  type NavigationNode,
+} from '../../data/navTree'
+import { HOME_ROUTE } from '../../utils/routes'
 import { initialsOf, roleLabel } from '../../utils/format'
+import { temaDeRol } from '../../utils/roleTheme'
 import logoNew from '../../assets/loadingspinner.png'
+
+type NodoNavProps = {
+  nodo: NavigationNode
+  depth: number
+  activeSlug: string
+  abiertos: Set<string>
+  alternar: (key: string) => void
+  collapsed: boolean
+  onNavigate: () => void
+  acento: string
+}
+
+/** Renderiza un nodo del menÃº: grupo desplegable, subapartado o mÃ³dulo. */
+function NodoNav({ nodo, depth, activeSlug, abiertos, alternar, collapsed, onNavigate, acento }: NodoNavProps) {
+  const hijos = nodo.children ?? []
+  const tieneHijos = hijos.length > 0
+  const activo = nodo.slug === activeSlug
+  const ramaActiva = contieneSlug(nodo, activeSlug)
+  const abierto = abiertos.has(nodo.key)
+  const href = nodo.slug === 'dashboard' ? HOME_ROUTE : nodo.slug ? `#/${nodo.slug}` : undefined
+
+  if (collapsed) {
+    if (depth > 0) return null
+    const destino = primerSlug(nodo)
+    const destinoHref = destino === 'dashboard' ? HOME_ROUTE : destino ? `#/${destino}` : undefined
+    if (!destinoHref) {
+      return (
+        <div className="flex justify-center rounded-xl py-2.5 text-navy-400 opacity-60" title={nodo.label}>
+          <Icon name={nodo.icon} className="h-5 w-5" />
+        </div>
+      )
+    }
+    return (
+      <a
+        href={destinoHref}
+        onClick={onNavigate}
+        title={nodo.label}
+        className={`flex justify-center rounded-xl py-2.5 transition-colors ${
+          ramaActiva ? 'bg-white/10 text-white' : 'text-navy-200 hover:bg-white/5 hover:text-white'
+        }`}
+      >
+        <Icon name={nodo.icon} className="h-5 w-5" />
+      </a>
+    )
+  }
+
+  if (nodo.placeholder) {
+    return (
+      <div
+        className="flex items-center gap-3 rounded-xl py-1.5 text-navy-400 opacity-70"
+        style={{ paddingLeft: 12 + depth * 16 }}
+      >
+        <Icon name={nodo.icon} className="h-4 w-4 shrink-0" />
+        <span className="flex-1 text-[13px]">{nodo.label}</span>
+        <span className="rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-navy-400">
+          Pronto
+        </span>
+      </div>
+    )
+  }
+
+  const paddingLeft = 12 + depth * 16
+  const base = 'group relative flex w-full items-center gap-3 rounded-xl transition-all duration-200'
+  const size =
+    depth === 0
+      ? 'py-2.5 text-sm font-semibold'
+      : depth === 1
+        ? 'py-2 text-sm font-medium'
+        : 'py-1.5 text-[13px] font-normal'
+  const color = activo
+    ? 'bg-white/10 text-white shadow-inner shadow-white/5'
+    : ramaActiva
+      ? 'text-white'
+      : 'text-navy-200 hover:bg-white/5 hover:text-white'
+  const icono = (
+    <Icon
+      name={nodo.icon}
+      style={activo || ramaActiva ? { color: acento } : undefined}
+      className={`shrink-0 transition-colors ${depth === 0 ? 'h-5 w-5' : 'h-4 w-4'} ${
+        activo || ramaActiva ? '' : 'text-navy-300 group-hover:text-white'
+      }`}
+    />
+  )
+
+  if (!tieneHijos) {
+    return (
+      <a
+        href={href}
+        onClick={onNavigate}
+        aria-current={activo ? 'page' : undefined}
+        className={`${base} ${size} ${color}`}
+        style={{ paddingLeft }}
+      >
+        {activo && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full" style={{ backgroundColor: acento }} />}
+        {icono}
+        <span className="flex-1">{nodo.label}</span>
+      </a>
+    )
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => alternar(nodo.key)}
+        aria-expanded={abierto}
+        className={`${base} ${size} ${color}`}
+        style={{ paddingLeft }}
+      >
+        {ramaActiva && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full" style={{ backgroundColor: acento }} />}
+        {icono}
+        <span className="flex-1 text-left">{nodo.label}</span>
+        <Icon
+          name="chevron-down"
+          className={`h-3.5 w-3.5 shrink-0 text-navy-400 transition-transform duration-200 ${abierto ? '' : '-rotate-90'}`}
+        />
+      </button>
+      {abierto && (
+        <ul className="mt-0.5 space-y-0.5">
+          {hijos.map((hijo) => (
+            <li key={hijo.key}>
+              <NodoNav
+                nodo={hijo}
+                depth={depth + 1}
+                activeSlug={activeSlug}
+                abiertos={abiertos}
+                alternar={alternar}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+                acento={acento}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 type SidebarProps = {
   collapsed: boolean
@@ -13,7 +159,7 @@ type SidebarProps = {
   onCloseMobile: () => void
 }
 
-/** Navegación lateral (Workday-style) colapsable y adaptada a pantallas pequeñas. */
+/** NavegaciÃ³n lateral (Workday-style) colapsable y adaptada a pantallas pequeÃ±as. */
 export default function Sidebar({
   collapsed,
   mobileOpen,
@@ -22,8 +168,28 @@ export default function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const { user, modulos, logout } = useAuth()
-  /* Módulos efectivos de la sesión (A06 desde el backend; fuentes reales). */
-  const sections = moduleSectionsFor(modulos)
+  const tema = temaDeRol(user?.role)
+  /* MÃ³dulos efectivos de la sesiÃ³n (A06 desde el backend; fuentes reales). */
+  const grupos = useMemo(() => navigationFor(modulos, user?.role), [modulos, user?.role])
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    const claves = clavesAncestras(grupos, activeSlug)
+    if (claves.length === 0) return
+    setAbiertos((prev) => {
+      const siguiente = new Set(prev)
+      claves.forEach((clave) => siguiente.add(clave))
+      return siguiente
+    })
+  }, [grupos, activeSlug])
+
+  const alternar = (clave: string) =>
+    setAbiertos((prev) => {
+      const siguiente = new Set(prev)
+      if (siguiente.has(clave)) siguiente.delete(clave)
+      else siguiente.add(clave)
+      return siguiente
+    })
 
   const handleLogout = () => {
     logout()
@@ -42,10 +208,11 @@ export default function Sidebar({
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col bg-navy-950 text-navy-100 shadow-2xl shadow-navy-950/40 transition-all duration-300 lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col text-navy-100 shadow-2xl shadow-navy-950/40 transition-all duration-300 lg:translate-x-0 lg:shadow-none ${
           collapsed ? 'lg:w-[76px]' : 'lg:w-64'
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
-        aria-label="Navegación principal"
+        style={{ background: tema.sidebar }}
+        aria-label="NavegaciÃ³n principal"
       >
         <div
           className={`flex h-16 items-center gap-3 border-b border-white/10 px-4 ${
@@ -71,80 +238,32 @@ export default function Sidebar({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4">
-          {sections.map((group, groupIndex) => (
-            <div key={group.section} className={groupIndex > 0 ? 'mt-4' : ''}>
-              <div className="mb-1.5 px-3">
-                <p className={`text-[10px] font-semibold uppercase tracking-widest text-navy-400 ${collapsed ? 'lg:hidden' : ''}`}>
-                  {group.section}
-                </p>
-                <div className={`my-2 h-px bg-white/10 ${collapsed ? 'hidden lg:block' : 'hidden'}`} />
-              </div>
-              <ul className="space-y-1">
-                {group.modules.map((module, index) => {
-                  const active = module.slug === activeSlug
-                  return (
-                    <li
-                      key={module.slug}
-                      className="animate-fade-in-left"
-                      style={{ animationDelay: `${(groupIndex * 3 + index) * 40}ms` }}
-                    >
-                      <a
-                        href={module.slug === 'dashboard' ? HOME_ROUTE : `#/${module.slug}`}
-                        onClick={onCloseMobile}
-                        title={collapsed ? module.label : undefined}
-                        aria-current={active ? 'page' : undefined}
-                        className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
-                          active
-                            ? 'bg-white/10 text-white shadow-inner shadow-white/5'
-                            : 'text-navy-200 hover:bg-white/5 hover:text-white'
-                        } ${collapsed ? 'lg:justify-center lg:px-0' : ''}`}
-                      >
-                        {active && (
-                          <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-pineapple-400" />
-                        )}
-                        <Icon
-                          name={module.icon}
-                          className={`h-5 w-5 shrink-0 transition-colors duration-200 ${
-                            active ? 'text-pineapple-300' : 'text-navy-300 group-hover:text-white'
-                          }`}
-                        />
-                        <span className={`flex-1 ${collapsed ? 'lg:hidden' : ''}`}>{module.label}</span>
-                        {module.status === 'En desarrollo' && (
-                          <span
-                            className={`shrink-0 rounded-full bg-pineapple-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-pineapple-300 ring-1 ring-pineapple-400/30 ${collapsed ? 'lg:hidden' : ''}`}
-                            title="Módulo en desarrollo"
-                          >
-                            Pronto
-                          </span>
-                        )}
-                      </a>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
+          <ul className="space-y-0.5">
+            {grupos.map((nodo) => (
+              <li key={nodo.key}>
+                <NodoNav
+                  nodo={nodo}
+                  depth={0}
+                  activeSlug={activeSlug}
+                  abiertos={abiertos}
+                  alternar={alternar}
+                  collapsed={collapsed}
+                  onNavigate={onCloseMobile}
+                  acento={tema.acento}
+                />
+              </li>
+            ))}
+          </ul>
         </nav>
 
         <div className="border-t border-white/10 p-3">
-          <a
-            href={LANDING_ROUTE}
-            onClick={onCloseMobile}
-            className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-200 transition-all duration-200 hover:bg-white/5 hover:text-white ${
-              collapsed ? 'lg:justify-center lg:px-0' : ''
-            }`}
-            title={collapsed ? 'Sitio web corporativo' : undefined}
-          >
-            <Icon name="globe" className="h-5 w-5 shrink-0 text-navy-300" />
-            <span className={collapsed ? 'lg:hidden' : ''}>Sitio corporativo</span>
-          </a>
           <button
             type="button"
             onClick={handleLogout}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-200 transition-all duration-200 hover:bg-white/5 hover:text-pineapple-300 ${
               collapsed ? 'lg:justify-center lg:px-0' : ''
             }`}
-            title={collapsed ? 'Cerrar sesión' : undefined}
+            title={collapsed ? 'Cerrar sesiÃ³n' : undefined}
           >
             <Icon name="log-out" className="h-5 w-5 shrink-0" />
             <span className={collapsed ? 'lg:hidden' : ''}>Cerrar sesión</span>
@@ -170,7 +289,7 @@ export default function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             className="mt-3 hidden w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy-300 transition-colors duration-200 hover:bg-white/5 hover:text-white lg:flex"
-            aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
+            aria-label={collapsed ? 'Expandir menÃº' : 'Contraer menÃº'}
           >
             <Icon name="chevrons-left" className={`h-4 w-4 transition-transform duration-300 ${collapsed ? 'rotate-180' : ''}`} />
             {!collapsed && <span>Contraer</span>}

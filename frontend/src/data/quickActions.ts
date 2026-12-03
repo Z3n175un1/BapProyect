@@ -3,15 +3,15 @@ import type { QuickAction } from '../types/dashboard'
 /** Accesos rápidos contables (se filtran por rol del usuario autenticado). */
 export const quickActions: QuickAction[] = [
   {
-    slug: 'contabilidad',
+    slug: 'plan-cuentas',
     label: 'Registrar asiento',
     description: 'Libro diario y comprobantes',
     icon: 'book',
   },
   {
     slug: 'ganancias-del-dia',
-    label: 'Resumen del día',
-    description: 'Ingresos y egresos',
+    label: 'Resumen del mes',
+    description: 'Ingresos del mes',
     icon: 'wallet',
   },
   {
